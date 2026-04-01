@@ -1,0 +1,132 @@
+// server.js
+// Run: node server.js
+import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const app = express();
+const PORT = 3000;
+
+// Serve frontend directly as a single HTML string
+app.get('/', (req, res) => {
+    res.send(`
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Farming Info & Live Mandi Prices</title>
+<style>
+    body { font-family: Arial; background:#f9f9f9; margin:0; padding:0; }
+    header { background:#388e3c; color:white; padding:15px; text-align:center; }
+    section { background:white; margin:20px auto; width:90%; padding:20px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1); }
+    select, button { width:100%; padding:10px; margin:8px 0; }
+    button { background:#4CAF50; color:white; border:none; border-radius:5px; cursor:pointer; }
+    button:hover { background:#388e3c; }
+    ul { list-style:none; padding:0; }
+    li { padding:10px; margin:6px 0; background:#eaf7ea; border-radius:6px; border:1px solid #4CAF50; }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Farming Info & Live Mandi Prices</h1>
+</header>
+
+<section>
+    <h2>Select Market & Commodity</h2>
+    <select id="state">
+        <option value="">Choose State</option>
+        <option value="Maharashtra">Maharashtra</option>
+        <option value="Rajasthan">Rajasthan</option>
+        <option value="Punjab">Punjab</option>
+        <option value="Uttar Pradesh">Uttar Pradesh</option>
+    </select>
+
+    <select id="market">
+        <option value="">Choose Market</option>
+        <option value="Lasalgaon">Lasalgaon</option>
+        <option value="Pune">Pune</option>
+        <option value="Delhi">Delhi</option>
+    </select>
+
+    <select id="commodity">
+        <option value="">Choose Commodity</option>
+        <option value="Onion">Onion</option>
+        <option value="Tomato">Tomato</option>
+        <option value="Potato">Potato</option>
+    </select>
+
+    <button onclick="fetchPrices()">Get Latest Price</button>
+</section>
+
+<section>
+    <h2>Live Price Results</h2>
+    <ul id="priceResults">
+        <li>Choose options and click button above</li>
+    </ul>
+</section>
+
+<script>
+async function fetchPrices() {
+    const state = document.getElementById("state").value;
+    const market = document.getElementById("market").value;
+    const commodity = document.getElementById("commodity").value;
+    const list = document.getElementById("priceResults");
+
+    if (!state || !market || !commodity) {
+        list.innerHTML = '<li>Please select all fields</li>';
+        return;
+    }
+
+    list.innerHTML = '<li>Loading...</li>';
+
+    try {
+        // Call backend endpoint
+        const res = await fetch(\`/api/prices?state=\${encodeURIComponent(state)}&market=\${encodeURIComponent(market)}&commodity=\${encodeURIComponent(commodity)}\`);
+        const data = await res.json();
+
+        list.innerHTML = '';
+        data.forEach(item => {
+            const li = document.createElement("li");
+            li.textContent = \`\${item.commodity} in \${item.market}, \${item.state} : ₹\${item.modal_price} (Modal), Min ₹\${item.min_price}, Max ₹\${item.max_price}\`;
+            list.appendChild(li);
+        });
+    } catch(err) {
+        list.innerHTML = '<li>Error fetching prices.</li>';
+        console.error(err);
+    }
+}
+</script>
+
+</body>
+</html>
+    `);
+});
+
+// Backend endpoint for fetching prices
+app.get('/api/prices', (req, res) => {
+    const { state, market, commodity } = req.query;
+
+    if (!state || !market || !commodity) {
+        return res.status(400).json({ error: "Missing parameters" });
+    }
+
+    // ===== MOCK DATA =====
+    // Replace this block with your real API call later
+    const data = [
+        {
+            state,
+            market,
+            commodity,
+            min_price: Math.floor(Math.random()*40 + 20),
+            max_price: Math.floor(Math.random()*80 + 60),
+            modal_price: Math.floor(Math.random()*60 + 40)
+        }
+    ];
+
+    res.json(data);
+});
+
+// Start server
+app.listen(PORT, () => console.log(\`Server running at http://localhost:\${PORT}\`));
